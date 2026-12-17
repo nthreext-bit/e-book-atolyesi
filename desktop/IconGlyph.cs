@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace KitaplikEditoru;
 
@@ -28,11 +27,26 @@ public static class IconGlyph
         var glyph = args.NewValue as string;
         menuItem.Icon = string.IsNullOrEmpty(glyph)
             ? null
-            : new TextBlock
+            : new ContentControl
             {
-                FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                FontSize = 14,
-                Text = glyph
+                Content = glyph,
+                ContentTemplateSelector = new IconTemplateSelector(),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center
             };
+    }
+}
+
+public sealed class IconTemplateSelector : DataTemplateSelector
+{
+    public override DataTemplate? SelectTemplate(object item, DependencyObject container)
+    {
+        if (item is string glyph && container is FrameworkElement element)
+        {
+            return element.TryFindResource(glyph) as DataTemplate ??
+                   element.TryFindResource("IconGlyph.TextTemplate") as DataTemplate;
+        }
+
+        return base.SelectTemplate(item, container);
     }
 }
