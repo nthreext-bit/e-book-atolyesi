@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly EditorViewModel _viewModel = new();
     private readonly DispatcherTimer _recoveryTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool _webViewReady;
+    private bool _coverPreviewInitializationStarted;
     private bool _isLoadingContent;
     private string? _mappedWorkingDirectory;
     private string? _loadedSectionId;
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
     private string? _pendingFindText;
     private string? _coverPreviewWorkingDirectory;
     private bool _coverPreviewReady;
+    private CoreWebView2Environment? _webViewEnvironment;
     private bool _issueFilePreview;
     private EpubResource? _editingStylesheet;
     private readonly ObservableCollection<Issue> _issues = [];
@@ -116,28 +118,8 @@ public partial class MainWindow : Window
         try
         {
             var environment = await WebView2EnvironmentService.CreateAsync();
+            _webViewEnvironment = environment;
             await EditorWebView.EnsureCoreWebView2Async(environment);
-            try
-            {
-                await CoverPreviewWebView.EnsureCoreWebView2Async(environment);
-                CoverPreviewWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-                CoverPreviewWebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
-                CoverPreviewWebView.CoreWebView2.Settings.IsScriptEnabled = false;
-                CoverPreviewWebView.CoreWebView2.NavigationStarting += (_, args) =>
-                {
-                    if (!args.Uri.StartsWith($"https://{CoverPreviewHostName}/", StringComparison.OrdinalIgnoreCase))
-                    {
-                        args.Cancel = true;
-                    }
-                };
-                _coverPreviewReady = true;
-                RefreshCoverPreview();
-            }
-            catch (Exception exception)
-            {
-                AppLogger.Write(exception, "Cover preview WebView2 initialization failed");
-                _viewModel.StatusMessage = Strings.Format("Tools.FeatureError", exception.Message);
-            }
             EditorWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             EditorWebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             InitializeEditorContextMenu(environment);
@@ -148,6 +130,10 @@ public partial class MainWindow : Window
                 .Replace("__LINK_PROMPT__", JsonSerializer.Serialize(Strings.Get("Tools.LinkPrompt")), StringComparison.Ordinal);
             EditorWebView.NavigateToString(editorHtml);
             UpdateEditorVisibility();
+            if (ReferenceEquals(OrganizerTabs.SelectedItem, CoverTab))
+            {
+                await InitializeCoverPreviewAsync();
+            }
             try
             {
                 await CheckForRecoveryAsync();
@@ -170,6 +156,46 @@ public partial class MainWindow : Window
             NoBookPanel.Visibility = Visibility.Collapsed;
             WebViewWarning.Visibility = Visibility.Visible;
             _viewModel.StatusMessage = Strings.Format("Tools.WebViewStartupError", exception.Message);
+        }
+    }
+
+    private void OrganizerTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(OrganizerTabs.SelectedItem, CoverTab) && _webViewEnvironment is not null)
+        {
+            _ = InitializeCoverPreviewAsync();
+        }
+    }
+
+    private async Task InitializeCoverPreviewAsync()
+    {
+        if (_coverPreviewInitializationStarted || _webViewEnvironment is null)
+        {
+            return;
+        }
+
+        _coverPreviewInitializationStarted = true;
+        try
+        {
+            await CoverPreviewWebView.EnsureCoreWebView2Async(_webViewEnvironment);
+            CoverPreviewWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            CoverPreviewWebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            CoverPreviewWebView.CoreWebView2.Settings.IsScriptEnabled = false;
+            CoverPreviewWebView.CoreWebView2.NavigationStarting += (_, args) =>
+            {
+                if (!args.Uri.StartsWith($"https://{CoverPreviewHostName}/", StringComparison.OrdinalIgnoreCase))
+                {
+                    args.Cancel = true;
+                }
+            };
+            _coverPreviewReady = true;
+            RefreshCoverPreview();
+        }
+        catch (Exception exception)
+        {
+            _coverPreviewInitializationStarted = false;
+            AppLogger.Write(exception, "Cover preview WebView2 initialization failed");
+            _viewModel.StatusMessage = Strings.Format("Tools.FeatureError", exception.Message);
         }
     }
 

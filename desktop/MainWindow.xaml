@@ -262,7 +262,7 @@
         <Border Grid.Row="0" Background="{StaticResource PanelBackground}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="4">
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Panel.Organizer}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" Margin="12,10" />
-            <TabControl x:Name="OrganizerTabs">
+            <TabControl x:Name="OrganizerTabs" SelectionChanged="OrganizerTabs_SelectionChanged">
               <TabItem x:Name="ProjectTab" Header="{DynamicResource Tab.Projects}">
                 <DockPanel Margin="8">
                   <TextBlock DockPanel.Dock="Top" Text="{Binding BookTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="3,4,3,8" />
