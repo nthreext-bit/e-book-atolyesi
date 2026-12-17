@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace KitaplikEditoru.Core;
 
@@ -174,8 +175,6 @@ public sealed class EpubPackageService
             var manifest = packageDocument.Descendants().FirstOrDefault(element => element.Name.LocalName == "manifest")
                 ?? throw new InvalidDataException("EPUB OPF dosyasında manifest bölümü bulunamadı.");
             var packageDirectory = Path.GetDirectoryName(packageRelativePath)?.Replace('\\', '/') ?? string.Empty;
-            var epub2CoverId = packageDocument.Descendants().FirstOrDefault(element => element.Name.LocalName == "meta" &&
-                (string?)element.Attribute("name") == "cover")?.Attribute("content")?.Value;
             var resourcesById = new Dictionary<string, EpubResource>(StringComparer.Ordinal);
 
             foreach (var item in manifest.Elements().Where(element => element.Name.LocalName == "item"))
@@ -191,13 +190,9 @@ public sealed class EpubPackageService
                 var properties = ((string?)item.Attribute("properties"))?.Split(' ') ?? [];
                 var mediaType = (string?)item.Attribute("media-type") ?? string.Empty;
                 var isNavigation = properties.Contains("nav") || mediaType == "application/x-dtbncx+xml";
-                var looksLikeCover = mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
-                    (id.Contains("cover", StringComparison.OrdinalIgnoreCase) ||
-                     Path.GetFileNameWithoutExtension(href).Contains("cover", StringComparison.OrdinalIgnoreCase));
                 var resource = new EpubResource(id, href, mediaType,
                     GetSafeDestination(workingDirectory, resourcePath),
-                    id == epub2CoverId || properties.Contains("cover-image") || looksLikeCover,
-                    isNavigation);
+                    IsNavigation: isNavigation);
                 resourcesById[id] = resource;
             }
 
@@ -208,10 +203,15 @@ public sealed class EpubPackageService
                 PackageRelativePath = packageRelativePath,
                 Title = packageDocument.Descendants().FirstOrDefault(element => element.Name.LocalName == "title")?.Value.Trim() ?? Path.GetFileNameWithoutExtension(fullPath)
             };
-            book.Resources.AddRange(resourcesById.Values);
-
             var spine = packageDocument.Descendants().FirstOrDefault(element => element.Name.LocalName == "spine")
                 ?? throw new InvalidDataException("EPUB OPF dosyasında spine bölümü bulunamadı.");
+            var coverResource = SelectCoverResource(packageDocument, manifest, spine, packageFullPath, resourcesById);
+            if (coverResource is not null)
+            {
+                resourcesById[coverResource.Id] = coverResource with { IsCover = true };
+            }
+            book.Resources.AddRange(resourcesById.Values);
+
             var navItemId = manifest.Elements().FirstOrDefault(element => ((string?)element.Attribute("properties"))?.Split(' ').Contains("nav") == true)?
                 .Attribute("id")?.Value;
 
@@ -253,6 +253,187 @@ public sealed class EpubPackageService
             throw;
         }
     }
+
+    private static EpubResource? SelectCoverResource(
+        XDocument packageDocument,
+        XElement manifest,
+        XElement spine,
+        string packagePath,
+        IReadOnlyDictionary<string, EpubResource> resourcesById)
+    {
+        var imageResources = resourcesById.Values
+            .Where(resource => resource.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        foreach (var item in manifest.Elements().Where(element =>
+                     HasToken((string?)element.Attribute("properties"), "cover-image")))
+        {
+            if (resourcesById.TryGetValue((string?)item.Attribute("id") ?? string.Empty, out var resource) &&
+                resource.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                return resource;
+            }
+        }
+
+        var epub2CoverId = packageDocument.Descendants().FirstOrDefault(element =>
+            element.Name.LocalName == "meta" &&
+            string.Equals((string?)element.Attribute("name"), "cover", StringComparison.OrdinalIgnoreCase))
+            ?.Attribute("content")?.Value;
+        if (epub2CoverId is not null &&
+            resourcesById.TryGetValue(epub2CoverId, out var epub2Cover) &&
+            epub2Cover.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            return epub2Cover;
+        }
+
+        foreach (var reference in packageDocument.Descendants().Where(element =>
+                     element.Name.LocalName == "reference" &&
+                     HasToken((string?)element.Attribute("type"), "cover")))
+        {
+            var href = (string?)reference.Attribute("href");
+            if (href is not null &&
+                TryFindImageFromPage(packagePath, href, imageResources, out var guideCover))
+            {
+                return guideCover;
+            }
+        }
+
+        foreach (var item in manifest.Elements().Where(element =>
+                     HasToken((string?)element.Attribute("properties"), "nav")))
+        {
+            if (!resourcesById.TryGetValue((string?)item.Attribute("id") ?? string.Empty, out var navResource) ||
+                !IsXhtmlResource(navResource))
+            {
+                continue;
+            }
+
+            var navigationDocument = TryLoadXhtmlDocument(navResource.FullPath);
+            if (navigationDocument is null)
+            {
+                continue;
+            }
+
+            var landmarks = navigationDocument.Descendants().Where(element =>
+                element.Name.LocalName == "nav" &&
+                HasToken((string?)element.Attribute(EpubNamespace + "type"), "landmarks"));
+            foreach (var link in landmarks.SelectMany(element => element.Descendants()).Where(element =>
+                         element.Name.LocalName == "a" &&
+                         HasToken((string?)element.Attribute(EpubNamespace + "type"), "cover")))
+            {
+                var href = (string?)link.Attribute("href");
+                if (href is not null &&
+                    TryFindImageFromPage(navResource.FullPath, href, imageResources, out var landmarkCover))
+                {
+                    return landmarkCover;
+                }
+            }
+        }
+
+        foreach (var itemRef in spine.Elements().Where(element => element.Name.LocalName == "itemref"))
+        {
+            if (!resourcesById.TryGetValue((string?)itemRef.Attribute("idref") ?? string.Empty, out var section) ||
+                !IsXhtmlResource(section))
+            {
+                continue;
+            }
+
+            var sectionDocument = TryLoadXhtmlDocument(section.FullPath);
+            if (sectionDocument is not null &&
+                TryFindImageInDocument(section.FullPath, sectionDocument, imageResources, out var spineCover))
+            {
+                return spineCover;
+            }
+        }
+
+        return imageResources.FirstOrDefault(resource =>
+            Path.GetFileNameWithoutExtension(resource.Href).Contains("cover", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool TryFindImageFromPage(
+        string sourcePath,
+        string href,
+        IReadOnlyList<EpubResource> imageResources,
+        [NotNullWhen(true)] out EpubResource? imageResource)
+    {
+        imageResource = null;
+        if (!TryResolveLocalReference(sourcePath, href, out var targetPath))
+        {
+            return false;
+        }
+
+        var directImage = FindImageAtPath(targetPath, imageResources);
+        if (directImage is not null)
+        {
+            imageResource = directImage;
+            return true;
+        }
+
+        var pageDocument = TryLoadXhtmlDocument(targetPath);
+        return pageDocument is not null &&
+               TryFindImageInDocument(targetPath, pageDocument, imageResources, out imageResource);
+    }
+
+    private static bool TryFindImageInDocument(
+        string sourcePath,
+        XDocument document,
+        IReadOnlyList<EpubResource> imageResources,
+        [NotNullWhen(true)] out EpubResource? imageResource)
+    {
+        foreach (var element in document.Descendants().Where(element =>
+                     element.Name.LocalName.Equals("img", StringComparison.OrdinalIgnoreCase) ||
+                     element.Name.LocalName.Equals("image", StringComparison.OrdinalIgnoreCase)))
+        {
+            var hrefAttribute = element.Name.LocalName.Equals("img", StringComparison.OrdinalIgnoreCase)
+                ? element.Attribute("src")
+                : element.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == "href");
+            if (hrefAttribute is not null &&
+                TryResolveLocalReference(sourcePath, hrefAttribute.Value, out var imagePath) &&
+                FindImageAtPath(imagePath, imageResources) is { } foundImage)
+            {
+                imageResource = foundImage;
+                return true;
+            }
+        }
+
+        imageResource = null;
+        return false;
+    }
+
+    private static EpubResource? FindImageAtPath(string path, IReadOnlyList<EpubResource> imageResources)
+    {
+        var fullPath = Path.GetFullPath(path);
+        return imageResources.FirstOrDefault(resource =>
+            string.Equals(Path.GetFullPath(resource.FullPath), fullPath, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static XDocument? TryLoadXhtmlDocument(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return XDocument.Load(path);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static bool HasToken(string? value, string token) =>
+        value?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Contains(token, StringComparer.OrdinalIgnoreCase) == true;
 
     public async Task LoadSectionAsync(EpubSection section, CancellationToken cancellationToken = default)
     {

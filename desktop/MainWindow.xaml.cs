@@ -90,6 +90,10 @@ public partial class MainWindow : Window
             }
             if (args.PropertyName is nameof(EditorViewModel.CurrentSection) or nameof(EditorViewModel.HasBook))
             {
+                if (args.PropertyName == nameof(EditorViewModel.HasBook))
+                {
+                    RefreshCoverPreview();
+                }
                 if (args.PropertyName == nameof(EditorViewModel.CurrentSection) &&
                     (_sourceMode || _issueFilePreview || _editingStylesheet is not null))
                 {
@@ -475,6 +479,7 @@ public partial class MainWindow : Window
 
     private void RefreshCoverPreview(EpubResource? resource = null)
     {
+        resource ??= _viewModel.CurrentCoverResource;
         CoverPreviewImage.Source = null;
         CoverPreviewImage.Visibility = Visibility.Collapsed;
         CoverPreviewWebView.Visibility = Visibility.Collapsed;

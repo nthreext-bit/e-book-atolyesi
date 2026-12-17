@@ -442,6 +442,125 @@ public sealed class EpubPackageServiceTests
     }
 
     [Fact]
+    public async Task CoverImagePropertyTakesPriorityAndOnlyOneImageIsSelected()
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/cover-a.png" media-type="image/png" properties="cover-image"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""",
+            metadata: """<meta name="cover" content="asset-b"/>""",
+            spineXhtml: """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/b.png"/></body></html>""");
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal("asset-a", Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Fact]
+    public async Task Epub2CoverMetadataTakesPriorityOverCoverPageAndFilename()
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/cover-a.png" media-type="image/png"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""",
+            metadata: """<meta name="cover" content="asset-b"/>""",
+            guide: """<guide><reference type="cover" href="Text/cover.xhtml"/></guide>""",
+            extraManifestItems: """<item id="cover-page" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>""",
+            extraXhtml: [("OEBPS/Text/cover.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/cover-a.png"/></body></html>""")]);
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal("asset-b", Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Fact]
+    public async Task GuideCoverPageImageTakesPriorityOverSpineImage()
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/a.png" media-type="image/png"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""",
+            guide: """<guide><reference type="cover" href="Text/cover.xhtml"/></guide>""",
+            extraManifestItems: """<item id="cover-page" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>""",
+            spineXhtml: """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/a.png"/></body></html>""",
+            extraXhtml: [("OEBPS/Text/cover.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/b.png"/></body></html>""")]);
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal("asset-b", Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Fact]
+    public async Task NavigationLandmarkCoverImageTakesPriorityOverSpineImage()
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/a.png" media-type="image/png"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""",
+            spineXhtml: """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/a.png"/></body></html>""",
+            navigationXhtml: """<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><a epub:type="cover" href="Text/cover.xhtml">Cover</a></nav></body></html>""",
+            extraManifestItems: """<item id="cover-page" href="Text/cover.xhtml" media-type="application/xhtml+xml"/>""",
+            extraXhtml: [("OEBPS/Text/cover.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../Images/b.png"/></body></html>""")]);
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal("asset-b", Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Theory]
+    [InlineData("""<img src="../Images/b.png"/>""", "asset-b")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="../Images/b.png"/></svg>""", "asset-b")]
+    public async Task FirstSpinePageImageIsSelected(string content, string expectedId)
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/a.png" media-type="image/png"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""",
+            spineXhtml: $"""<html xmlns="http://www.w3.org/1999/xhtml"><body>{content}</body></html>""");
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal(expectedId, Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Fact]
+    public async Task CoverFilenameIsOnlyUsedAsLastCoverDetectionFallback()
+    {
+        var fixturePath = await CreateCoverDetectionFixtureAsync(
+            """<item id="asset-a" href="Images/cover-image.png" media-type="image/png"/><item id="asset-b" href="Images/b.png" media-type="image/png"/>""");
+
+        try
+        {
+            using var book = await new EpubPackageService().OpenAsync(fixturePath);
+            Assert.Equal("asset-a", Assert.Single(book.Resources, resource => resource.IsCover).Id);
+        }
+        finally
+        {
+            File.Delete(fixturePath);
+        }
+    }
+
+    [Fact]
     public async Task DeleteUnusedResourceRemovesItFromManifestAndWorkingPackage()
     {
         var fixturePath = await CreateFixtureAsync("3.0");
@@ -849,6 +968,77 @@ public sealed class EpubPackageServiceTests
             var zipEntry = archive.CreateEntry(entry.Key, CompressionLevel.Optimal);
             await using var stream = zipEntry.Open();
             await stream.WriteAsync(entry.Value);
+        }
+
+        return path;
+    }
+
+    private static async Task<string> CreateCoverDetectionFixtureAsync(
+        string imageManifestItems,
+        string metadata = "",
+        string guide = "",
+        string extraManifestItems = "",
+        string spineXhtml = """<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter</p></body></html>""",
+        string navigationXhtml = """<html xmlns="http://www.w3.org/1999/xhtml"><body><nav><ol/></nav></body></html>""",
+        (string Path, string Content)[]? extraXhtml = null)
+    {
+        const string opfNamespace = "http://www.idpf.org/2007/opf";
+        const string dcNamespace = "http://purl.org/dc/elements/1.1/";
+        var path = Path.Combine(Path.GetTempPath(), $"cover-fixture-{Guid.NewGuid():N}.epub");
+        var packageDocument = $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <package xmlns="{opfNamespace}" xmlns:dc="{dcNamespace}" version="3.0" unique-identifier="book-id">
+              <metadata><dc:identifier id="book-id">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover Fixture</dc:title>{metadata}</metadata>
+              <manifest>
+                <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                <item id="chapter" href="Text/chapter.xhtml" media-type="application/xhtml+xml"/>
+                {extraManifestItems}
+                {imageManifestItems}
+              </manifest>
+              {guide}
+              <spine><itemref idref="chapter"/></spine>
+            </package>
+            """;
+
+        var entries = new Dictionary<string, byte[]>
+        {
+            ["META-INF/container.xml"] = Encoding.UTF8.GetBytes(
+                """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>"""),
+            ["OEBPS/content.opf"] = Encoding.UTF8.GetBytes(packageDocument),
+            ["OEBPS/Text/chapter.xhtml"] = Encoding.UTF8.GetBytes(spineXhtml),
+            ["OEBPS/nav.xhtml"] = Encoding.UTF8.GetBytes(navigationXhtml)
+        };
+        var declaredItems = XElement.Parse($"<manifest>{extraManifestItems}{imageManifestItems}</manifest>");
+        foreach (var item in declaredItems.Elements().Where(element =>
+                     ((string?)element.Attribute("media-type"))?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            var href = (string?)item.Attribute("href");
+            if (string.IsNullOrWhiteSpace(href))
+            {
+                continue;
+            }
+
+            var imagePath = Path.Combine("OEBPS", Uri.UnescapeDataString(href).Replace('/', Path.DirectorySeparatorChar));
+            entries[imagePath.Replace('\\', '/')] = [137, 80, 78, 71, 13, 10, 26, 10];
+        }
+        foreach (var (extraPath, content) in extraXhtml ?? [])
+        {
+            entries[extraPath] = Encoding.UTF8.GetBytes(content);
+        }
+
+        await using var file = File.Create(path);
+        using var archive = new ZipArchive(file, ZipArchiveMode.Create);
+        var mimetype = archive.CreateEntry("mimetype", CompressionLevel.NoCompression);
+        await using (var stream = mimetype.Open())
+        await using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+        {
+            await writer.WriteAsync("application/epub+zip");
+        }
+        foreach (var (entryName, contents) in entries)
+        {
+            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            await using var stream = entry.Open();
+            await stream.WriteAsync(contents);
         }
 
         return path;
