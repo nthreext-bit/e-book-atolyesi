@@ -67,6 +67,7 @@ public partial class EditorViewModel : ObservableObject, IDisposable
 
     public bool IsDirty => _book?.IsDirty == true;
     public bool HasBook => _book is not null;
+    public EpubBook? CurrentBook => _book;
     public bool CanUndoBookEdit => _book?.EditHistory.CanUndo == true;
     public bool CanRedoBookEdit => _book?.EditHistory.CanRedo == true;
     public string WorkingDirectory => _book?.WorkingDirectory ?? string.Empty;
@@ -261,6 +262,7 @@ public partial class EditorViewModel : ObservableObject, IDisposable
         }
 
         await _book.EditHistory.ExecuteBatchAsync(_book, description, operations, cancellationToken);
+        RefreshAfterBookEdit();
         NotifyBookEditHistoryChanged();
     }
 
@@ -271,6 +273,7 @@ public partial class EditorViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        RefreshAfterBookEdit();
         NotifyBookEditHistoryChanged();
         return true;
     }
@@ -282,8 +285,62 @@ public partial class EditorViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        RefreshAfterBookEdit();
         NotifyBookEditHistoryChanged();
         return true;
+    }
+
+    public async Task<string> CreateRepairBackupAsync(CancellationToken cancellationToken = default)
+    {
+        if (_book is null)
+        {
+            throw new InvalidOperationException(Strings.Get("Status.NoBookToEdit"));
+        }
+
+        var backupDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "EpubAtolyesi",
+            "RepairBackups");
+        Directory.CreateDirectory(backupDirectory);
+        var sourceName = string.IsNullOrWhiteSpace(CurrentFilePath)
+            ? "YeniKitap"
+            : Path.GetFileNameWithoutExtension(CurrentFilePath);
+        var backupPath = Path.Combine(backupDirectory,
+            $"{sourceName}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}.epub");
+        if (!string.IsNullOrWhiteSpace(CurrentFilePath) && File.Exists(CurrentFilePath))
+        {
+            await using var source = new FileStream(CurrentFilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                81920, useAsync: true);
+            await using var destination = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                81920, useAsync: true);
+            await source.CopyToAsync(destination, cancellationToken);
+        }
+        else
+        {
+            await _packageService.CreateRecoverySnapshotAsync(_book, backupPath, cancellationToken);
+        }
+        return backupPath;
+    }
+
+    private void RefreshAfterBookEdit()
+    {
+        if (_book is null)
+        {
+            return;
+        }
+        SetResources(_book.Resources);
+        LoadBookMetadata(_book);
+        BookTitle = _book.Title;
+        TableOfContents.Clear();
+        foreach (var entry in _book.TableOfContents)
+        {
+            TableOfContents.Add(entry);
+        }
+        OnPropertyChanged(nameof(TotalWordCount));
+        OnPropertyChanged(nameof(CurrentWordCount));
+        OnPropertyChanged(nameof(TotalWordCountText));
+        OnPropertyChanged(nameof(CurrentWordCountText));
+        NotifyDocumentStateChanged();
     }
 
     public FixApplicability GetFixApplicability(IFix fix)

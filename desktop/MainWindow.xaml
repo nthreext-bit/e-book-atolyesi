@@ -188,6 +188,7 @@
         <MenuItem Header="{DynamicResource Book.MergeSection}" Click="MergeSection_Click" Style="{StaticResource GlyphMenuItem}" ui:IconGlyph.Glyph="Glyph.MergeSection" />
         <Separator />
         <MenuItem x:Name="ValidateBookMenuItem" Header="{DynamicResource Book.Validate}" Click="ValidateBook_Click" Style="{StaticResource GlyphMenuItem}" ui:IconGlyph.Glyph="&#xE930;" />
+        <MenuItem x:Name="RepairBookMenuItem" Header="{DynamicResource Book.Repair}" Click="RepairBook_Click" Style="{StaticResource GlyphMenuItem}" ui:IconGlyph.Glyph="Glyph.InspectorApply" />
         <MenuItem Header="{DynamicResource Book.ImportSection}" Click="ImportSection_Click" Style="{StaticResource GlyphMenuItem}" ui:IconGlyph.Glyph="&#xE8B5;" />
         <MenuItem Header="{DynamicResource Book.ExportSection}" Click="ExportSection_Click" Style="{StaticResource GlyphMenuItem}" ui:IconGlyph.Glyph="&#xE8B6;" />
         <Separator />
@@ -262,6 +263,7 @@
               <Button Style="{StaticResource RibbonToolButton}" Click="SplitSection_Click" ui:IconGlyph.Glyph="Glyph.SplitSection" Content="{DynamicResource Book.SplitSection}" />
               <Button Style="{StaticResource RibbonToolButton}" Click="MergeSection_Click" ui:IconGlyph.Glyph="Glyph.MergeSection" Content="{DynamicResource Book.MergeSection}" />
               <Button x:Name="ValidateBookButton" Style="{StaticResource RibbonToolButton}" Click="ValidateBook_Click" ui:IconGlyph.Glyph="&#xE930;" Content="{DynamicResource Book.Validate}" />
+              <Button x:Name="RepairBookButton" Style="{StaticResource RibbonToolButton}" Click="RepairBook_Click" ui:IconGlyph.Glyph="Glyph.InspectorApply" Content="{DynamicResource Book.Repair}" />
               <Button Style="{StaticResource RibbonToolButton}" Click="ImportSection_Click" ui:IconGlyph.Glyph="&#xE8B5;" Content="{DynamicResource Book.ImportSection}" />
               <Button Style="{StaticResource RibbonToolButton}" Click="ExportSection_Click" ui:IconGlyph.Glyph="&#xE8B6;" Content="{DynamicResource Book.ExportSection}" />
               <Separator />

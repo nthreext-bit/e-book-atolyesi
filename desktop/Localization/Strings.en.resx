@@ -305,6 +305,46 @@ Select this window and press Ctrl+C to copy the error text.</value></data>
   <data name="Paste.Preserve" xml:space="preserve"><value>Preserve formatting</value></data>
   <data name="Paste.Plain" xml:space="preserve"><value>Plain text</value></data>
   <data name="Book.Validate" xml:space="preserve"><value>Validate EPUB package</value></data>
+  <data name="Book.Repair" xml:space="preserve"><value>Repair and clean book</value></data>
+  <data name="Repair.ReviewTitle" xml:space="preserve"><value>Review repair proposals</value></data>
+  <data name="Repair.ReviewSummary" xml:space="preserve"><value>{0} rule findings, {1} EPUB validation findings, and {2} proposed changes. Select each change to apply.</value></data>
+  <data name="Repair.Selected" xml:space="preserve"><value>Apply</value></data>
+  <data name="Repair.Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Repair.File" xml:space="preserve"><value>File</value></data>
+  <data name="Repair.Before" xml:space="preserve"><value>Before</value></data>
+  <data name="Repair.After" xml:space="preserve"><value>After</value></data>
+  <data name="Repair.ResultTitle" xml:space="preserve"><value>Repair report</value></data>
+  <data name="Repair.BatchDescription" xml:space="preserve"><value>Repair and clean book</value></data>
+  <data name="Repair.BackupNotCreated" xml:space="preserve"><value>No changes selected; no backup was created.</value></data>
+  <data name="Repair.ResultSummary" xml:space="preserve"><value>{0} changes applied. The final scan has {1} rule findings and {2} EPUB validation findings.</value></data>
+  <data name="Repair.BackupLocation" xml:space="preserve"><value>Original backup: {0}</value></data>
+  <data name="Repair.ReportHeading" xml:space="preserve"><value>Remaining findings and validation report:</value></data>
+  <data name="Repair.NoRemainingFindings" xml:space="preserve"><value>No remaining findings.</value></data>
+  <data name="Repair.ManifestAdd" xml:space="preserve"><value>Add manifest entry: {0}</value></data>
+  <data name="Repair.MissingManifestEntry" xml:space="preserve"><value>(manifest entry missing)</value></data>
+  <data name="Repair.MetadataFill" xml:space="preserve"><value>Fill missing metadata field: {0}</value></data>
+  <data name="Repair.EmptyValue" xml:space="preserve"><value>(empty)</value></data>
+  <data name="Repair.DefaultTitle" xml:space="preserve"><value>Untitled book</value></data>
+  <data name="Repair.CoverSelect" xml:space="preserve"><value>Select as cover: {0}</value></data>
+  <data name="Repair.NoCover" xml:space="preserve"><value>(no cover selected)</value></data>
+  <data name="Repair.XhtmlRepair" xml:space="preserve"><value>Repair malformed XHTML structure: {0}</value></data>
+  <data name="Repair.XhtmlClean" xml:space="preserve"><value>Remove empty tags and unused classes: {0}</value></data>
+  <data name="Repair.JoinWords" xml:space="preserve"><value>Join words split at line endings: {0}</value></data>
+  <data name="Repair.JoinParagraphs" xml:space="preserve"><value>Join broken paragraphs: {0}</value></data>
+  <data name="Repair.RemoveUnusedCss" xml:space="preserve"><value>Remove unused CSS: {0}</value></data>
+  <data name="Repair.Removed" xml:space="preserve"><value>(file and manifest entry removed)</value></data>
+  <data name="Repair.GenerateToc" xml:space="preserve"><value>Generate table of contents from headings</value></data>
+  <data name="Repair.PackageMissing" xml:space="preserve"><value>The OPF package file is missing.</value></data>
+  <data name="Repair.ManifestOrSpineMissing" xml:space="preserve"><value>The manifest or spine section is missing.</value></data>
+  <data name="Repair.SpineReferenceMissing" xml:space="preserve"><value>Spine reference is not in the manifest: {0}</value></data>
+  <data name="Repair.SpineOrder" xml:space="preserve"><value>Align spine order with the section list</value></data>
+  <data name="Repair.SpineOrderMismatch" xml:space="preserve"><value>Spine order does not match the section list.</value></data>
+  <data name="Repair.CoverMissing" xml:space="preserve"><value>No selected cover was found.</value></data>
+  <data name="Repair.MetadataIncomplete" xml:space="preserve"><value>Title, identifier, or language metadata is missing.</value></data>
+  <data name="Repair.TocMissing" xml:space="preserve"><value>No table-of-contents navigation entry was found.</value></data>
+  <data name="Repair.ContentMissing" xml:space="preserve"><value>The section file is missing and cannot be restored automatically.</value></data>
+  <data name="Repair.MalformedXhtml" xml:space="preserve"><value>Malformed XHTML: {0}</value></data>
+  <data name="Repair.BrokenReference" xml:space="preserve"><value>Broken local link or image reference: {0}</value></data>
   <data name="Book.ImportSection" xml:space="preserve"><value>Import into selected section...</value></data>
   <data name="Book.ExportSection" xml:space="preserve"><value>Export selected section...</value></data>
   <data name="View.ReaderPreview" xml:space="preserve"><value>Reader preview</value></data>

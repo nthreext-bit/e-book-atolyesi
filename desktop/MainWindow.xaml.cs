@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     private bool _coverPreviewReady;
     private CoreWebView2Environment? _webViewEnvironment;
     private bool _issueFilePreview;
+    private bool _isRepairingBook;
     private EpubResource? _editingStylesheet;
     private readonly ObservableCollection<Issue> _issues = [];
     private ICollectionView? _issuesView;
@@ -439,10 +440,12 @@ public partial class MainWindow : Window
     {
         var hasSection = _viewModel.CurrentSection is not null;
         SourceModeButton.IsEnabled = hasSection && !_issueFilePreview && _editingStylesheet is null;
-        var canValidate = _viewModel.HasBook && _issueOperationCancellation is null;
+        var canValidate = _viewModel.HasBook && _issueOperationCancellation is null && !_isRepairingBook;
         ValidateBookMenuItem.IsEnabled = canValidate;
         ValidateBookButton.IsEnabled = canValidate;
         ValidateControlButton.IsEnabled = canValidate;
+        RepairBookMenuItem.IsEnabled = canValidate;
+        RepairBookButton.IsEnabled = canValidate;
         EditorWebView.Visibility = _webViewReady && hasSection && !_sourceMode && !_issueFilePreview && _editingStylesheet is null
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -1567,6 +1570,64 @@ public partial class MainWindow : Window
 
     private async void ValidateBook_Click(object sender, RoutedEventArgs e) =>
         await RunValidationAsync();
+
+    private async void RepairBook_Click(object sender, RoutedEventArgs e)
+    {
+        var book = _viewModel.CurrentBook;
+        if (book is null || _isRepairingBook || _issueOperationCancellation is not null)
+        {
+            return;
+        }
+
+        _isRepairingBook = true;
+        UpdateEditorVisibility();
+        try
+        {
+            await CaptureEditorContentAsync();
+            var repairService = new BookRepairService(_viewModel.PackageService);
+            var validationIssues = await _viewModel.ValidateCurrentBookAsync();
+            var plan = await repairService.BuildPlanAsync(book, validationIssues);
+            var selected = FeatureDialogs.ReviewBookRepair(this, plan);
+            if (selected is null)
+            {
+                return;
+            }
+
+            var backupPath = Strings.Get("Repair.BackupNotCreated");
+            if (selected.Count > 0)
+            {
+                backupPath = await _viewModel.CreateRepairBackupAsync();
+                await _viewModel.ApplyBookEditBatchAsync(
+                    Strings.Get("Repair.BatchDescription"),
+                    selected.Select(proposal => proposal.Operation).ToArray());
+                await _viewModel.RefreshResourceUsageAsync();
+                _sourceMode = false;
+                _rawDocumentMode = false;
+                SourceModeButton.Content = Strings.Get("Editor.Source");
+                SourceEditor.Visibility = Visibility.Collapsed;
+                _loadedSectionId = null;
+                await LoadCurrentSectionAsync();
+                validationIssues = await _viewModel.ValidateCurrentBookAsync();
+            }
+
+            var finalPlan = await repairService.BuildPlanAsync(book, validationIssues);
+            FeatureDialogs.ShowBookRepairResults(
+                this,
+                backupPath,
+                selected.Count,
+                finalPlan.Findings,
+                validationIssues);
+        }
+        catch (Exception exception)
+        {
+            ShowFeatureError(exception, "EPUB repair failed");
+        }
+        finally
+        {
+            _isRepairingBook = false;
+            UpdateEditorVisibility();
+        }
+    }
 
     private async Task RunValidationAsync()
     {

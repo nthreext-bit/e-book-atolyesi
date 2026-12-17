@@ -23,6 +23,184 @@ public sealed record FindOptions(
 
 public static class FeatureDialogs
 {
+    public static IReadOnlyList<BookRepairProposal>? ReviewBookRepair(Window owner, BookRepairPlan plan)
+    {
+        var window = CreateDialog(owner, Strings.Get("Repair.ReviewTitle"), 1120, 800);
+        window.MinWidth = 820;
+        window.MinHeight = 620;
+        var root = new DockPanel { Margin = new Thickness(12) };
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 10, 0, 0)
+        };
+        var apply = new Button { Content = Strings.Get("Dialog.Ok"), IsDefault = true, MinWidth = 100, Margin = new Thickness(4) };
+        var cancel = new Button { Content = Strings.Get("Dialog.Cancel"), IsCancel = true, MinWidth = 100, Margin = new Thickness(4) };
+        actions.Children.Add(apply);
+        actions.Children.Add(cancel);
+        DockPanel.SetDock(actions, Dock.Bottom);
+        root.Children.Add(actions);
+
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock
+        {
+            Text = Strings.Format("Repair.ReviewSummary", plan.Findings.Count, plan.ValidationIssues.Count, plan.Proposals.Count),
+            Margin = new Thickness(0, 0, 0, 8),
+            TextWrapping = TextWrapping.Wrap
+        });
+        var findingText = string.Join(Environment.NewLine,
+            plan.Findings.Select(issue => $"{issue.LevelText}: {issue.File} — {issue.Message}")
+                .Concat(plan.ValidationIssues.Select(issue => $"{issue.Severity}: {issue.Path} — {issue.Message}")));
+        content.Children.Add(new TextBox
+        {
+            Text = findingText,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Height = 110,
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+
+        var proposals = new DataGrid
+        {
+            ItemsSource = plan.Proposals,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            CanUserDeleteRows = false,
+            IsReadOnly = false,
+            SelectionMode = DataGridSelectionMode.Single,
+            SelectionUnit = DataGridSelectionUnit.FullRow,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            Height = 245,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        proposals.Columns.Add(new DataGridCheckBoxColumn
+        {
+            Header = Strings.Get("Repair.Selected"),
+            Binding = new Binding(nameof(BookRepairProposal.IsSelected)) { Mode = BindingMode.TwoWay },
+            Width = 72
+        });
+        proposals.Columns.Add(new DataGridTextColumn
+        {
+            Header = Strings.Get("Repair.Change"),
+            Binding = new Binding(nameof(BookRepairProposal.Description)),
+            IsReadOnly = true,
+            Width = new DataGridLength(2, DataGridLengthUnitType.Star)
+        });
+        proposals.Columns.Add(new DataGridTextColumn
+        {
+            Header = Strings.Get("Repair.File"),
+            Binding = new Binding(nameof(BookRepairProposal.File)),
+            IsReadOnly = true,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+        });
+
+        var before = CreateDiffTextBox();
+        var after = CreateDiffTextBox();
+        var diff = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        diff.ColumnDefinitions.Add(new ColumnDefinition());
+        diff.ColumnDefinitions.Add(new ColumnDefinition());
+        var beforePanel = new DockPanel { Margin = new Thickness(0, 0, 5, 0) };
+        beforePanel.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("Repair.Before"),
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        DockPanel.SetDock(beforePanel.Children[0], Dock.Top);
+        beforePanel.Children.Add(before);
+        var afterPanel = new DockPanel { Margin = new Thickness(5, 0, 0, 0) };
+        afterPanel.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("Repair.After"),
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        DockPanel.SetDock(afterPanel.Children[0], Dock.Top);
+        afterPanel.Children.Add(after);
+        diff.Children.Add(beforePanel);
+        Grid.SetColumn(afterPanel, 1);
+        diff.Children.Add(afterPanel);
+        proposals.SelectionChanged += (_, _) =>
+        {
+            if (proposals.SelectedItem is BookRepairProposal selected)
+            {
+                before.Text = selected.Before;
+                after.Text = selected.After;
+            }
+            else
+            {
+                before.Clear();
+                after.Clear();
+            }
+        };
+        if (plan.Proposals.Count > 0)
+        {
+            proposals.SelectedIndex = 0;
+        }
+        apply.Click += (_, _) =>
+        {
+            proposals.CommitEdit(DataGridEditingUnit.Cell, true);
+            proposals.CommitEdit(DataGridEditingUnit.Row, true);
+            window.DialogResult = true;
+        };
+        content.Children.Add(proposals);
+        content.Children.Add(diff);
+        root.Children.Add(new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        window.Content = root;
+        return window.ShowDialog() == true
+            ? plan.Proposals.Where(proposal => proposal.IsSelected).ToArray()
+            : null;
+    }
+
+    public static void ShowBookRepairResults(
+        Window owner,
+        string backupPath,
+        int appliedChanges,
+        IReadOnlyList<Issue> findings,
+        IReadOnlyList<EpubValidationIssue> validationIssues)
+    {
+        var reportLines = new List<string>
+        {
+            Strings.Format("Repair.ResultSummary", appliedChanges, findings.Count, validationIssues.Count),
+            string.Empty,
+            Strings.Format("Repair.BackupLocation", backupPath),
+            string.Empty,
+            Strings.Get("Repair.ReportHeading")
+        };
+        reportLines.AddRange(findings.Select(issue => $"{issue.LevelText}: {issue.File} — {issue.Message}"));
+        reportLines.AddRange(validationIssues.Select(issue => $"{issue.Severity}: {issue.Path} — {issue.Message}"));
+        if (findings.Count == 0 && validationIssues.Count == 0)
+        {
+            reportLines.Add(Strings.Get("Repair.NoRemainingFindings"));
+        }
+
+        var window = CreateDialog(owner, Strings.Get("Repair.ResultTitle"), 900, 650);
+        var panel = CreateFormPanel();
+        panel.Children.Add(new TextBox
+        {
+            Text = string.Join(Environment.NewLine, reportLines),
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MinHeight = 460
+        });
+        ShowWithButtons(window, panel);
+    }
+
+    private static TextBox CreateDiffTextBox() => new()
+    {
+        IsReadOnly = true,
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.Wrap,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+        MinHeight = 180
+    };
+
     public static FindOptions? EditFindOptions(Window owner, string initialSearch)
     {
         var window = CreateDialog(owner, Strings.Get("Find.Title"), 460, 360);

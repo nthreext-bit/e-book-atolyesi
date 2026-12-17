@@ -305,6 +305,46 @@ Pencereyi seçip Ctrl+C ile hata metnini kopyalayabilirsiniz.</value></data>
   <data name="Paste.Preserve" xml:space="preserve"><value>Biçimi koru</value></data>
   <data name="Paste.Plain" xml:space="preserve"><value>Sadece metin</value></data>
   <data name="Book.Validate" xml:space="preserve"><value>EPUB bütünlüğünü denetle</value></data>
+  <data name="Book.Repair" xml:space="preserve"><value>Kitabı onar ve temizle</value></data>
+  <data name="Repair.ReviewTitle" xml:space="preserve"><value>Onarım önerilerini incele</value></data>
+  <data name="Repair.ReviewSummary" xml:space="preserve"><value>{0} kural bulgusu, {1} EPUB doğrulama bulgusu ve {2} önerilen değişiklik. Uygulanacak değişiklikleri tek tek seçin.</value></data>
+  <data name="Repair.Selected" xml:space="preserve"><value>Uygula</value></data>
+  <data name="Repair.Change" xml:space="preserve"><value>Değişiklik</value></data>
+  <data name="Repair.File" xml:space="preserve"><value>Dosya</value></data>
+  <data name="Repair.Before" xml:space="preserve"><value>Önce</value></data>
+  <data name="Repair.After" xml:space="preserve"><value>Sonra</value></data>
+  <data name="Repair.ResultTitle" xml:space="preserve"><value>Onarım raporu</value></data>
+  <data name="Repair.BatchDescription" xml:space="preserve"><value>Kitabı onar ve temizle</value></data>
+  <data name="Repair.BackupNotCreated" xml:space="preserve"><value>Değişiklik seçilmedi; yedek oluşturulmadı.</value></data>
+  <data name="Repair.ResultSummary" xml:space="preserve"><value>{0} değişiklik uygulandı. Son taramada {1} kural bulgusu ve {2} EPUB doğrulama bulgusu var.</value></data>
+  <data name="Repair.BackupLocation" xml:space="preserve"><value>Orijinal yedek: {0}</value></data>
+  <data name="Repair.ReportHeading" xml:space="preserve"><value>Kalan bulgular ve doğrulama raporu:</value></data>
+  <data name="Repair.NoRemainingFindings" xml:space="preserve"><value>Kalan bulgu yok.</value></data>
+  <data name="Repair.ManifestAdd" xml:space="preserve"><value>Manifest kaydı ekle: {0}</value></data>
+  <data name="Repair.MissingManifestEntry" xml:space="preserve"><value>(manifest kaydı eksik)</value></data>
+  <data name="Repair.MetadataFill" xml:space="preserve"><value>Eksik metadata alanını doldur: {0}</value></data>
+  <data name="Repair.EmptyValue" xml:space="preserve"><value>(boş)</value></data>
+  <data name="Repair.DefaultTitle" xml:space="preserve"><value>Başlıksız kitap</value></data>
+  <data name="Repair.CoverSelect" xml:space="preserve"><value>Kapak olarak seç: {0}</value></data>
+  <data name="Repair.NoCover" xml:space="preserve"><value>(seçili kapak yok)</value></data>
+  <data name="Repair.XhtmlRepair" xml:space="preserve"><value>Bozuk XHTML yapısını onar: {0}</value></data>
+  <data name="Repair.XhtmlClean" xml:space="preserve"><value>Boş etiketleri ve kullanılmayan sınıfları temizle: {0}</value></data>
+  <data name="Repair.JoinWords" xml:space="preserve"><value>Satır sonunda bölünmüş kelimeleri birleştir: {0}</value></data>
+  <data name="Repair.JoinParagraphs" xml:space="preserve"><value>Kopuk paragrafları birleştir: {0}</value></data>
+  <data name="Repair.RemoveUnusedCss" xml:space="preserve"><value>Kullanılmayan CSS'i kaldır: {0}</value></data>
+  <data name="Repair.Removed" xml:space="preserve"><value>(dosya ve manifest kaydı kaldırılır)</value></data>
+  <data name="Repair.GenerateToc" xml:space="preserve"><value>Başlıklardan içindekiler oluştur</value></data>
+  <data name="Repair.PackageMissing" xml:space="preserve"><value>OPF paket dosyası bulunamadı.</value></data>
+  <data name="Repair.ManifestOrSpineMissing" xml:space="preserve"><value>Manifest veya spine bölümü bulunamadı.</value></data>
+  <data name="Repair.SpineReferenceMissing" xml:space="preserve"><value>Spine başvurusu manifestte bulunamadı: {0}</value></data>
+  <data name="Repair.SpineOrder" xml:space="preserve"><value>Spine sırasını bölüm listesiyle eşitle</value></data>
+  <data name="Repair.SpineOrderMismatch" xml:space="preserve"><value>Spine sırası bölüm listesiyle uyuşmuyor.</value></data>
+  <data name="Repair.CoverMissing" xml:space="preserve"><value>Seçili kapak bulunamadı.</value></data>
+  <data name="Repair.MetadataIncomplete" xml:space="preserve"><value>Başlık, tanımlayıcı veya dil metadata'sı eksik.</value></data>
+  <data name="Repair.TocMissing" xml:space="preserve"><value>İçindekiler gezinme kaydı bulunamadı.</value></data>
+  <data name="Repair.ContentMissing" xml:space="preserve"><value>Bölüm dosyası bulunamadı; otomatik olarak geri yüklenemez.</value></data>
+  <data name="Repair.MalformedXhtml" xml:space="preserve"><value>Bozuk XHTML: {0}</value></data>
+  <data name="Repair.BrokenReference" xml:space="preserve"><value>Kırık yerel bağlantı veya resim başvurusu: {0}</value></data>
   <data name="Book.ImportSection" xml:space="preserve"><value>Seçili bölüme içe aktar...</value></data>
   <data name="Book.ExportSection" xml:space="preserve"><value>Seçili bölümü dışa aktar...</value></data>
   <data name="View.ReaderPreview" xml:space="preserve"><value>Okuyucu önizlemesi</value></data>
